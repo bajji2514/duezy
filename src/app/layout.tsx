@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
+import { Inter } from 'next/font/google';
 import '@/app/globals.css';
+
+const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
   title: 'InvoiceHound - Invoice Reminder for Freelancers',
@@ -17,8 +20,8 @@ export default function RootLayout({
 }) {
   return (
     <ClerkProvider>
-      <html lang="en">
-        <body className="bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-50">
+      <html lang="en" suppressHydrationWarning>
+        <body className={`${inter.className} bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-50`}>
           {children}
         </body>
       </html>
