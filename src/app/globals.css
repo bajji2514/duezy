@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  @apply box-border;
+}
+
+html {
+  @apply scroll-smooth;
+}
+
+body {
+  @apply antialiased;
+  font-feature-settings: "rounding-mode" auto;
+}
+
+/* Clerk styling */
+.cl-button {
+  @apply rounded-lg font-medium transition-colors;
+}
+
+.cl-button-primary {
+  @apply bg-primary-600 text-white hover:bg-primary-700;
+}
+
+.cl-input {
+  @apply rounded-lg border border-slate-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500;
+}
+
+/* Custom components */
+.card {
+  @apply rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6 shadow-sm;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center rounded-lg bg-primary-600 px-4 py-2 font-medium text-white transition-colors hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2;
+}
+
+.btn-secondary {
+  @apply inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-primary-500;
+}
+
+.btn-danger {
+  @apply inline-flex items-center justify-center rounded-lg bg-danger-600 px-4 py-2 font-medium text-white transition-colors hover:bg-danger-700 focus:outline-none focus:ring-2 focus:ring-danger-500;
+}
+
+.input-field {
+  @apply block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2 text-sm text-slate-900 dark:text-slate-50 placeholder-slate-500 dark:placeholder-slate-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20;
+}
+
+.label-text {
+  @apply block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1;
+}
+
+.badge {
+  @apply inline-flex items-center rounded-full px-2 py-1 text-xs font-medium;
+}
+
+.badge-success {
+  @apply badge bg-success-100 dark:bg-success-900/20 text-success-700 dark:text-success-400;
+}
+
+.badge-danger {
+  @apply badge bg-danger-100 dark:bg-danger-900/20 text-danger-700 dark:text-danger-400;
+}
+
+.badge-warning {
+  @apply badge bg-warning-100 dark:bg-warning-900/20 text-warning-700 dark:text-warning-400;
+}
+
+.badge-default {
+  @apply badge bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300;
+}

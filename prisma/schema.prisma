@@ -1,0 +1,312 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User account (managed by Clerk, we just store additional fields)
+model User {
+  id                     String                @id @default(cuid())
+  clerkId                String                @unique
+  email                  String                @unique
+  firstName              String?
+  lastName              String?
+  profileImage          String?
+  businessName          String?
+  businessLogo          String?
+  businessAddress       String?
+  preferredCurrency     String                @default("USD")
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  // Relations
+  clients               Client[]
+  invoices              Invoice[]
+  reminders             ReminderPreference[]
+  subscription          Subscription?
+  sessions              Session[]
+  mfaBackupCodes        MFABackupCode[]
+
+  @@index([clerkId])
+  @@index([email])
+}
+
+// Client (customer/buyer)
+model Client {
+  id                    String                @id @default(cuid())
+  userId                String
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                  String
+  email                 String
+  phone                 String?
+  company               String?
+  address               String?
+  notes                 String?
+  preferredCurrency     String                @default("USD")
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  // Relations
+  invoices              Invoice[]
+
+  @@unique([userId, email])
+  @@index([userId])
+}
+
+// Invoice
+model Invoice {
+  id                    String                @id @default(cuid())
+  userId                String
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId              String
+  client                Client                @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  invoiceNumber         String
+  description           String?
+  issueDate             DateTime
+  dueDate               DateTime
+  amount                Decimal               @db.Decimal(10, 2)
+  tax                   Decimal               @default(0) @db.Decimal(10, 2)
+  notes                 String?
+  status                InvoiceStatus         @default(DRAFT)
+  currency              String                @default("USD")
+  pdfUrl                String?
+  attachmentUrl         String?
+  sentAt                DateTime?
+  paidAt                DateTime?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  // Relations
+  lineItems             LineItem[]
+  reminders             Reminder[]
+  payments              Payment[]
+  reminderOverrides     ReminderOverride[]
+  paymentLink           PaymentLink?
+
+  @@unique([userId, invoiceNumber])
+  @@index([userId])
+  @@index([clientId])
+  @@index([status])
+  @@index([dueDate])
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  OVERDUE
+  PAID
+  CANCELLED
+}
+
+// Line items in an invoice
+model LineItem {
+  id                    String                @id @default(cuid())
+  invoiceId             String
+  invoice               Invoice               @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description           String
+  quantity              Decimal               @db.Decimal(10, 2)
+  unitPrice             Decimal               @db.Decimal(10, 2)
+  amount                Decimal               @db.Decimal(10, 2)
+  createdAt             DateTime              @default(now())
+
+  @@index([invoiceId])
+}
+
+// Payment records
+model Payment {
+  id                    String                @id @default(cuid())
+  invoiceId             String
+  invoice               Invoice               @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount                Decimal               @db.Decimal(10, 2)
+  method                PaymentMethod         @default(STRIPE)
+  stripePaymentId       String?
+  status                PaymentStatus         @default(PENDING)
+  paidAt                DateTime?
+  createdAt             DateTime              @default(now())
+
+  @@index([invoiceId])
+  @@index([stripePaymentId])
+}
+
+enum PaymentMethod {
+  STRIPE
+  BANK_TRANSFER
+  CASH
+  CHEQUE
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+// Public payment link for clients
+model PaymentLink {
+  id                    String                @id @default(cuid())
+  invoiceId             String                @unique
+  invoice               Invoice               @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  token                 String                @unique @default(cuid())
+  expiresAt             DateTime?
+  accessCount           Int                   @default(0)
+  createdAt             DateTime              @default(now())
+
+  @@index([token])
+}
+
+// Reminder preferences
+model ReminderPreference {
+  id                    String                @id @default(cuid())
+  userId                String
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reminder1DaysBefore   Int                   @default(3)
+  reminder2OnDueDate    Boolean               @default(true)
+  reminder3DaysAfter    Int                   @default(7)
+  reminderFrequency     Int                   @default(7)
+  reminderTone          ReminderTone          @default(PROFESSIONAL)
+  emailEnabled          Boolean               @default(true)
+  smsEnabled            Boolean               @default(false)
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  @@unique([userId])
+  @@index([userId])
+}
+
+enum ReminderTone {
+  PROFESSIONAL
+  FRIENDLY
+  FIRM
+  FINAL_NOTICE
+}
+
+// Per-invoice reminder overrides
+model ReminderOverride {
+  id                    String                @id @default(cuid())
+  invoiceId             String
+  invoice               Invoice               @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  reminder1DaysBefore   Int?
+  reminder2OnDueDate    Boolean?
+  reminder3DaysAfter    Int?
+  reminderTone          ReminderTone?
+  disableReminders      Boolean               @default(false)
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  @@unique([invoiceId])
+  @@index([invoiceId])
+}
+
+// Reminders sent (audit log)
+model Reminder {
+  id                    String                @id @default(cuid())
+  invoiceId             String
+  invoice               Invoice               @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  reminderNumber        Int
+  method                ReminderMethod        @default(EMAIL)
+  sentAt                DateTime              @default(now())
+  status                ReminderStatus        @default(SENT)
+  failureReason         String?
+  createdAt             DateTime              @default(now())
+
+  @@index([invoiceId])
+  @@index([sentAt])
+}
+
+enum ReminderMethod {
+  EMAIL
+  SMS
+  BOTH
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  FAILED
+  BOUNCED
+}
+
+// User subscriptions
+model Subscription {
+  id                    String                @id @default(cuid())
+  userId                String                @unique
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan                  PlanType              @default(FREE)
+  stripeCustomerId      String?               @unique
+  stripeSubscriptionId  String?               @unique
+  currentPeriodStart    DateTime?
+  currentPeriodEnd      DateTime?
+  cancelAtPeriodEnd     Boolean               @default(false)
+  status                SubscriptionStatus    @default(ACTIVE)
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  @@index([userId])
+}
+
+enum PlanType {
+  FREE
+  PRO
+  BUSINESS
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  PAST_DUE
+  INCOMPLETE
+}
+
+// Session management
+model Session {
+  id                    String                @id @default(cuid())
+  userId                String
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenJti       String                @unique
+  deviceName            String?
+  ipAddress             String?
+  userAgent             String?
+  expiresAt             DateTime
+  createdAt             DateTime              @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// MFA Backup Codes
+model MFABackupCode {
+  id                    String                @id @default(cuid())
+  userId                String
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code                  String                @unique
+  used                  Boolean               @default(false)
+  usedAt                DateTime?
+  createdAt             DateTime              @default(now())
+
+  @@index([userId])
+}
+
+// Audit log for sensitive actions
+model AuditLog {
+  id                    String                @id @default(cuid())
+  userId                String?
+  action                String
+  resource              String
+  resourceId            String?
+  details               String?
+  ipAddress             String?
+  userAgent             String?
+  createdAt             DateTime              @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
